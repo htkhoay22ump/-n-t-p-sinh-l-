@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedPrep Hub — Hệ thống Ôn tập Sinh lý & Y khoa Mô-đun</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            medteal: { 600: '#0d9488', 700: '#0f766e', 800: '#115e59' },
+            navy: { 800: '#1e293b', 900: '#0f172a', 950: '#020617' }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .prose-table table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.5rem; margin-bottom: 0.5rem; }
+    .prose-table th, .prose-table td { border: 1px solid #cbd5e1; padding: 0.5rem 0.65rem; text-align: left; }
+    .dark .prose-table th, .dark .prose-table td { border-color: #334155; }
+    .prose-table thead { background-color: #f1f5f9; font-weight: 700; }
+    .dark .prose-table thead { background-color: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-navy-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <!-- HEADER CỐ ĐỊNH -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-medteal-700 to-navy-900 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3.5l2-6 3.5 12 2.5-8 2 2H21"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white leading-tight">MedPrep Hub</h1>
+            <span id="sync-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Đang khởi tạo...</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Hệ thống Ôn tập Sinh lý & Y khoa Mô-đun</p>
+        </div>
+      </div>
+
+      <!-- 3 Tabs chính -->
+      <nav class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+        <button id="nav-preview" onclick="switchTab('preview')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">1. Tóm tắt</button>
+        <button id="nav-quiz" onclick="switchTab('quiz')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">2. Luyện tập & Trộn đề</button>
+        <button id="nav-hub" onclick="switchTab('hub')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">3. Thống kê & JSON</button>
+      </nav>
+
+      <!-- Đồng hồ bấm giờ + Dark Mode -->
+      <div class="flex items-center gap-2">
+        <div id="timer-box" class="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-1 transition-colors">
+          <select id="timer-mode" onchange="changeTimerMode()" class="text-[11px] font-semibold bg-transparent text-slate-600 dark:text-slate-300 focus:outline-none cursor-pointer">
+            <option value="up" class="dark:bg-slate-800">Đếm xuôi</option>
+            <option value="15" class="dark:bg-slate-800">15 phút</option>
+            <option value="45" class="dark:bg-slate-800">45 phút</option>
+            <option value="60" class="dark:bg-slate-800">60 phút</option>
+            <option value="90" class="dark:bg-slate-800">90 phút</option>
+          </select>
+          <span id="timer-display" class="font-mono text-xs sm:text-sm font-bold text-navy-900 dark:text-teal-300 w-16 text-center">00:00:00</span>
+          <button onclick="toggleTimer()" title="Bắt đầu / Tạm dừng" class="p-1 rounded-lg bg-teal-100 dark:bg-teal-900/50 text-medteal-700 dark:text-teal-300 hover:bg-teal-200 transition">
+            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+          </button>
+          <button onclick="resetTimer()" title="Đặt lại" class="p-1 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+        </div>
+        <button onclick="toggleTheme()" title="Chế độ Sáng / Tối" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-amber-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: TÓM TẮT KIẾN THỨC (PREVIEW) -->
+    <!-- =================================================================== -->
+    <section id="tab-preview" class="space-y-4 fade-in">
+      <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex-1 space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="preview-chapter-select" class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Chọn chương ôn tập:</label>
+            <select id="preview-chapter-select" onchange="renderPreview()" class="text-sm font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-medteal-600"></select>
+          </div>
+          <div class="flex items-center justify-between text-xs font-semibold">
+            <span id="preview-subtitle" class="text-slate-500 dark:text-slate-400"></span>
+            <span id="preview-progress-label" class="text-medteal-700 dark:text-teal-400 font-bold">0/0 mục (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="preview-progress-bar" class="h-full bg-medteal-600 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+        <button onclick="startQuizForPreviewChapter()" class="shrink-0 px-4 py-2.5 rounded-xl bg-medteal-700 hover:bg-medteal-800 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+          <span>Bắt đầu làm trắc nghiệm chương này →</span>
+        </button>
+      </div>
+
+      <div id="preview-sections-container" class="space-y-3"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: LUYỆN TẬP & TRỘN ĐỀ (QUIZ ENGINE) -->
+    <!-- =================================================================== -->
+    <section id="tab-quiz" class="hidden space-y-4 fade-in">
+      <!-- Session Builder (Có thể thu gọn) -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div onclick="document.getElementById('builder-body').classList.toggle('hidden')" class="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-medteal-700 text-white text-xs font-bold flex items-center justify-center">⚙</span>
+            <h2 class="text-sm font-bold text-navy-900 dark:text-white">Cấu hình Phiên học & Trộn đề Đa chương</h2>
+            <span id="session-summary-badge" class="hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-medteal-800 dark:text-teal-300"></span>
+          </div>
+          <span class="text-xs font-semibold text-medteal-700 dark:text-teal-400">Thu gọn / Mở rộng</span>
+        </div>
+
+        <div id="builder-body" class="p-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Nguồn câu hỏi -->
+            <div class="lg:col-span-6 space-y-2">
+              <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">1. Nguồn câu hỏi (Chọn 1, nhiều chương hoặc chế độ gom)</p>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <button type="button" onclick="setSourcePreset('chapters')" id="src-btn-chapters" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition">Chọn theo Chương</button>
+                <button type="button" onclick="setSourcePreset('wrong')" id="src-btn-wrong" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition">🔥 Gom toàn bộ câu làm SAI</button>
+                <button type="button" onclick="setSourcePreset('flagged')" id="src-btn-flagged" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition">★ Gom toàn bộ câu ĐÁNH DẤU</button>
+              </div>
+              <div id="builder-chapters-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto custom-scroll p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700"></div>
+            </div>
+
+            <!-- Bộ lọc & Tùy chọn trộn -->
+            <div class="lg:col-span-6 space-y-3">
+              <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">2. Phân loại & Tùy chọn phiên</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Phân loại câu hỏi</label>
+                  <select id="cfg-type" class="w-full text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5">
+                    <option value="all">Tất cả (Lý thuyết + Lâm sàng)</option>
+                    <option value="theory">Chỉ Phần 1: Thuần Lý thuyết</option>
+                    <option value="clinical">Chỉ Phần 2: Ca lâm sàng (BSNT)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Số lượng câu trong phiên</label>
+                  <select id="cfg-limit" class="w-full text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5">
+                    <option value="all">Tất cả câu phù hợp</option>
+                    <option value="10">10 câu</option>
+                    <option value="20">20 câu</option>
+                    <option value="50">50 câu</option>
+                    <option value="100">100 câu</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                <label class="flex items-center gap-1.5 cursor-pointer"><input id="cfg-shuffle-q" type="checkbox" class="rounded text-medteal-700 focus:ring-medteal-600"> Trộn thứ tự câu hỏi</label>
+                <label class="flex items-center gap-1.5 cursor-pointer"><input id="cfg-shuffle-opt" type="checkbox" class="rounded text-medteal-700 focus:ring-medteal-600"> Trộn thứ tự đáp án</label>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button onclick="buildAndStartSession(true)" class="px-4 py-2 rounded-xl bg-medteal-700 hover:bg-medteal-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                  ▶ Bắt đầu phiên ôn tập
+                </button>
+                <div class="flex items-center gap-2">
+                  <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <button id="mode-single" onclick="setViewMode('single')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Từng câu</button>
+                    <button id="mode-scroll" onclick="setViewMode('scroll')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Cuộn dọc</button>
+                  </div>
+                  <button onclick="toggleMobileDrawer(true)" class="lg:hidden px-3 py-1.5 rounded-xl bg-navy-900 text-white text-xs font-semibold">Lưới câu</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khu vực làm bài + Lưới theo dõi -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-8 space-y-4">
+          <div id="quiz-cards-container" class="space-y-4"></div>
+          <!-- Điều hướng chế độ Từng câu -->
+          <div id="single-nav-bar" class="hidden bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <button id="btn-prev" onclick="moveSingle(-1)" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold disabled:opacity-40 transition">← Câu trước</button>
+            <div class="text-center">
+              <p id="single-counter" class="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">Câu 1 / 10</p>
+              <p class="text-[10px] text-slate-400 hidden sm:block">Phím tắt: ←/→ chuyển câu • 1-4 chọn đáp án • F đánh dấu</p>
+            </div>
+            <button id="btn-next" onclick="moveSingle(1)" class="px-4 py-2 rounded-xl bg-medteal-700 hover:bg-medteal-800 text-white text-xs sm:text-sm font-semibold disabled:opacity-40 transition">Câu sau →</button>
+          </div>
+        </div>
+
+        <!-- Lưới câu hỏi Desktop -->
+        <aside class="hidden lg:block lg:col-span-4 sticky top-20 bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm max-h-[calc(100vh-6rem)] overflow-y-auto custom-scroll space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-navy-900 dark:text-white text-sm">Lưới câu hỏi phiên hiện tại</h3>
+            <span id="grid-count-label" class="text-xs font-semibold text-slate-500">0 câu</span>
+          </div>
+          <div class="flex flex-wrap gap-1" id="grid-filter-btns">
+            <button onclick="setGridFilter('all')" data-gf="all" class="gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-medteal-700 text-white">Tất cả</button>
+            <button onclick="setGridFilter('unanswered')" data-gf="unanswered" class="gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Chưa làm</button>
+            <button onclick="setGridFilter('wrong')" data-gf="wrong" class="gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Sai</button>
+            <button onclick="setGridFilter('flagged')" data-gf="flagged" class="gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Đánh dấu</button>
+          </div>
+          <div id="grid-desktop" class="grid grid-cols-7 gap-1.5"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: THỐNG KÊ & QUẢN LÝ DỮ LIỆU (DASHBOARD & JSON HUB) -->
+    <!-- =================================================================== -->
+    <section id="tab-hub" class="hidden space-y-5 fade-in">
+      <!-- Thẻ Tổng quan -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-500">Tổng kho câu hỏi</p>
+          <p id="dash-total" class="text-2xl font-extrabold text-navy-900 dark:text-white mt-1">0</p>
+        </div>
+        <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-500">Đã hoàn thành</p>
+          <p id="dash-done" class="text-2xl font-extrabold text-medteal-700 dark:text-teal-400 mt-1">0</p>
+        </div>
+        <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-emerald-600">Độ chính xác</p>
+          <p id="dash-acc" class="text-2xl font-extrabold text-emerald-600 mt-1">0%</p>
+        </div>
+        <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-rose-600">Câu sai cần ôn</p>
+          <p id="dash-wrong" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+        </div>
+        <div class="col-span-2 lg:col-span-1 bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-amber-600">Đã đánh dấu</p>
+          <p id="dash-flag" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Bảng Tiến độ từng chương -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-navy-900 dark:text-white">Tiến độ & Quản lý các Chương hiện có</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportFullBackup()" class="px-3 py-1.5 rounded-xl bg-navy-900 dark:bg-slate-700 hover:bg-navy-800 text-white text-xs font-semibold transition">⬇ Sao lưu toàn bộ (.json)</button>
+            <label class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs font-semibold cursor-pointer transition">
+              ⬆ Khôi phục Backup
+              <input type="file" accept=".json" class="hidden" onchange="importFullBackup(event)" />
+            </label>
+            <button onclick="openConfirmModal('reset-progress')" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs font-semibold transition">🗑 Reset tiến độ</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="p-2.5 text-left rounded-l-lg">Chương / Bài học</th>
+                <th class="p-2.5 text-center">Tiến độ</th>
+                <th class="p-2.5 text-center">Lý thuyết</th>
+                <th class="p-2.5 text-center">Ca lâm sàng</th>
+                <th class="p-2.5 text-right rounded-r-lg">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="chapters-manage-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Khu vực Nạp JSON (Upload / Paste / Copy Mẫu & Prompt) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-navy-900 dark:text-white">Nạp gói Chương mới (.JSON)</h3>
+          <!-- Dropzone -->
+          <div id="dropzone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-5 text-center hover:border-medteal-600 transition cursor-pointer bg-slate-50/50 dark:bg-slate-800/30" onclick="document.getElementById('json-file-input').click()">
+            <p class="text-sm font-bold text-navy-900 dark:text-white">Kéo thả tệp .json vào đây hoặc Click để chọn nhiều tệp</p>
+            <p class="text-xs text-slate-500 mt-1">Hỗ trợ nạp cùng lúc nhiều chương (ví dụ: bai6.json, bai7.json, bai8.json...)</p>
+            <input id="json-file-input" type="file" accept=".json" multiple class="hidden" onchange="handleJsonFileUpload(event)" />
+          </div>
+
+          <!-- Paste JSON -->
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">Hoặc dán trực tiếp mã JSON của chương vào bên dưới:</label>
+            <textarea id="paste-json-input" rows="6" placeholder='{ "id": "bai8-he-mach", "subject": "Sinh lý Hệ tuần hoàn", "title": "Bài 8: ...", "questions": [...] }' class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-medteal-600"></textarea>
+            <div id="paste-json-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg border border-rose-200 dark:border-rose-800"></div>
+            <div class="flex justify-end gap-2">
+              <button onclick="document.getElementById('paste-json-input').value=''; document.getElementById('paste-json-error').classList.add('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Xóa ô</button>
+              <button onclick="handlePasteJson()" class="px-4 py-1.5 rounded-xl bg-medteal-700 hover:bg-medteal-800 text-white text-xs font-bold transition">Nạp JSON ngay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Công cụ Sao chép Schema & Prompt AI -->
+        <div class="lg:col-span-5 bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-navy-900 dark:text-white">Công cụ Tạo gói 100 Câu chuẩn JSON</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Để nạp thêm các chương mới (100 câu) hoặc thay thế 2 chương mẫu khởi động, bạn chỉ cần sao chép Prompt chuẩn dưới đây, gửi kèm file PDF tài liệu cho AI để nhận tệp JSON tương thích 100%.
+          </p>
+          <div class="space-y-2.5">
+            <button onclick="copyTemplate('prompt')" class="w-full py-2.5 px-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-medteal-800 dark:text-teal-300 hover:bg-teal-100 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2">
+              📋 Sao chép Prompt chuẩn tạo gói JSON 100 câu
+            </button>
+            <button onclick="copyTemplate('schema')" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2">
+              🧩 Sao chép Cấu trúc JSON mẫu (Schema)
+            </button>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+            <p class="text-[11px] font-bold text-slate-500 uppercase mb-1">Cấu trúc thư mục khi đưa lên GitHub Pages:</p>
+            <pre class="text-[11px] font-mono text-slate-700 dark:text-slate-300 leading-relaxed">📁 repo-on-tap-y-khoa/
+ ├── index.html  (tệp này)
+ └── 📁 data/
+      ├── manifest.json  (["bai6.json","bai7.json"])
+      ├── bai6.json
+      └── bai7.json</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE DRAWER LƯỚI CÂU HỎI -->
+  <div id="mobile-drawer" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60" onclick="toggleMobileDrawer(false)"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-white dark:bg-navy-900 shadow-2xl p-4 overflow-y-auto custom-scroll space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="font-bold text-sm">Lưới câu hỏi</h3>
+        <button onclick="toggleMobileDrawer(false)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800">✕</button>
+      </div>
+      <div id="grid-mobile" class="grid grid-cols-6 gap-1.5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL XÁC NHẬN (THAY THẾ confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/60" onclick="closeConfirmModal()"></div>
+    <div class="relative bg-white dark:bg-navy-900 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 border border-slate-200 dark:border-slate-700">
+      <h3 id="confirm-title" class="font-bold text-base">Xác nhận thao tác</h3>
+      <p id="confirm-desc" class="text-sm text-slate-600 dark:text-slate-400"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Hủy</button>
+        <button id="confirm-ok-btn" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DỮ LIỆU MẪU KHỞI ĐỘNG (PRE-LOADED STARTER DATA)
+    // =========================================================================
+    const STARTER_CHAPTERS = [
+      {
+        id: "bai6-dien-tim",
+        subject: "Sinh lý Hệ tuần hoàn",
+        title: "Bài 6: Hoạt động điện của tim",
+        subtitle: "Mẫu khởi động (5 câu) — Có thể thay thế bằng gói JSON 100 câu",
+        isStarter: true,
+        summarySections: [
+          {
+            id: "b6-s1",
+            title: "Hệ dẫn truyền & So sánh Điện thế động Nhanh vs Chậm",
+            tag: "Trọng tâm",
+            contentHtml: `
+              <p class="mb-2">Tim hoạt động như 2 khối hợp bào (nhĩ & thất) ngăn cách bởi vòng mô xơ, chỉ liên kết qua <strong>bộ nối nhĩ thất (nút AV + bó His)</strong>. Thứ bậc phát nhịp: <strong>Nút SA (60–100 l/p) &gt; Nút AV (40–60 l/p) &gt; Purkinje (15–40 l/p)</strong>. Vận tốc nhanh nhất là <strong>Purkinje (4 m/s)</strong>, chậm nhất là <strong>SA & AV (0,05 m/s)</strong>.</p>
+              <div class="prose-table overflow-x-auto">
+                <table>
+                  <thead><tr><th>Tiêu chí</th><th>Đáp ứng Nhanh (Nhĩ, Thất, Purkinje)</th><th>Đáp ứng Chậm (Nút SA, Nút AV)</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Điện thế nghỉ</strong></td><td>Ổn định -90 mV (nhờ kênh I<sub>K1</sub>)</td><td>Không ổn định, -60 đến -65 mV (thiếu I<sub>K1</sub>)</td></tr>
+                    <tr><td><strong>Pha 0 (Khử cực)</strong></td><td>Kênh Na<sup>+</sup> nhanh (ngưỡng -70 mV, bị TTX ức chế)</td><td>Kênh Ca<sup>2+</sup> type L (ngưỡng -40 mV)</td></tr>
+                    <tr><td><strong>Pha 2 (Bình nguyên)</strong></td><td>Rõ rệt (Ca<sup>2+</sup> type L vào + giảm thấm K<sup>+</sup> còn 1/5)</td><td>Không có pha bình nguyên</td></tr>
+                    <tr><td><strong>Pha 4</strong></td><td>Ổn định nằm ngang</td><td>Tự khử cực tâm trương (↓ K<sup>+</sup>, kênh I<sub>f</sub>, Ca<sup>2+</sup> type T)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            `,
+            pitfalls: [
+              "Nhầm Pha 0 nút xoang (Ca²⁺ type L) với Pha 4 nút xoang (giảm K⁺, kênh If, Ca²⁺ type T).",
+              "Nhầm phân bố dây X: Dây X phải ưu thế chi phối nút xoang (SA); Dây X trái ưu thế chi phối nút nhĩ thất (AV).",
+              "Quên lý do cơ tim không co cứng uốn ván: do thời kỳ trơ tuyệt đối (ERP) rất dài nhờ pha bình nguyên."
+            ],
+            discrepancies: [
+              { topic: "Đơn vị nồng độ ion (H.6.4)", textbook: "In nhầm đơn vị nM (Na⁺ 145 nM)", international: "Đơn vị mM (Na⁺ 145 mM, K⁺ 150 mM, Ca²⁺ ngoài 1,8 mM)" },
+              { topic: "Vị trí đặt V1, V2", textbook: "Cách bờ xương ức 2 cm trên KLS 4", international: "AHA/ESC: Đặt ngay sát bờ phải & trái xương ức KLS 4" }
+            ]
+          },
+          {
+            id: "b6-s2",
+            title: "Cơ chế Rối loạn nhịp (Vào lại, EADs/DADs) & ECG chuẩn",
+            tag: "Lâm sàng",
+            contentHtml: `
+              <ul class="list-disc pl-5 space-y-1.5">
+                <li><strong>Vòng vào lại (Re-entry):</strong> Cần 3 điều kiện: (1) 2 đường dẫn truyền; (2) Block một chiều ở 1 đường; (3) Dẫn truyền đủ chậm ở đường còn lại để vùng ban đầu thoát trơ.</li>
+                <li><strong>EADs (Pha 2–3):</strong> Nhịp chậm, QT dài → tái hoạt hóa kênh Ca<sup>2+</sup> type L → Xoắn đỉnh (TdP).</li>
+                <li><strong>DADs (Pha 4):</strong> Nhịp nhanh, quá tải Ca<sup>2+</sup> nội bào (Digitalis, catecholamine) → kích hoạt bơm NCX (3Na<sup>+</sup> vào / 1Ca<sup>2+</sup> ra).</li>
+                <li><strong>Định luật Einthoven:</strong> DII = DI + DIII. Chuyển đạo thành bên cao: DI, aVL; Thành dưới: DII, DIII, aVF.</li>
+              </ul>
+            `,
+            pitfalls: [
+              "Đảo ngược chiều bơm NCX: bơm đẩy 1 Ca²⁺ ra và đưa 3 Na⁺ vào (tạo dòng điện thuần dương gây DADs).",
+              "Nhầm lẫn PR < 0,12s (hội chứng kích thích sớm WPW) với PR > 0,20s (block nhĩ thất)."
+            ],
+            discrepancies: [
+              { topic: "Tưới máu động mạch vành", textbook: "Máu vào ĐMV dễ dàng khi tâm thất co", international: "70–80% lưu lượng ĐMV trái diễn ra trong thì TÂM TRƯƠNG" }
+            ]
+          }
+        ],
+        questions: [
+          {
+            id: "b6-q1", type: "theory", topic: "Hệ dẫn truyền",
+            stem: "Sự lan truyền điện thế động trong tim đạt vận tốc NHANH NHẤT và CHẬM NHẤT lần lượt ở hai cấu trúc nào?",
+            options: [
+              "Nhanh nhất: Bó His (4 m/s); Chậm nhất: Cơ thất (0,05 m/s).",
+              "Nhanh nhất: Hệ Purkinje (4 m/s); Chậm nhất: Nút xoang và Nút nhĩ thất (0,05 m/s).",
+              "Nhanh nhất: Đường liên nút (4 m/s); Chậm nhất: Mạng Purkinje (0,05 m/s).",
+              "Nhanh nhất: Cơ thất (4 m/s); Chậm nhất: Bó Bachmann (0,05 m/s)."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "Hệ sợi Purkinje có đường kính lớn và nhiều liên kết khe nên dẫn truyền nhanh nhất (4 m/s). Nút SA và nút AV là mô đáp ứng chậm (pha 0 phụ thuộc Ca²⁺ type L) nên dẫn truyền chậm nhất (0,05 m/s).",
+              traps: "Bó His, đường liên nút và cơ thất đều khoảng 1 m/s. Nhiều bạn chỉ nhớ nút AV chậm mà quên nút SA cũng 0,05 m/s.",
+              keyPoint: "Purkinje nhanh nhất (4 m/s); Nút SA và Nút AV chậm nhất (0,05 m/s)."
+            }
+          },
+          {
+            id: "b6-q2", type: "theory", topic: "Điện thế động",
+            stem: "Hai yếu tố chính tạo nên PHA BÌNH NGUYÊN (Pha 2) kéo dài ở điện thế động tế bào cơ thất là:",
+            options: [
+              "Mở kênh Na⁺ nhanh và tăng tính thấm K⁺ lên gấp 5 lần.",
+              "Dòng Ca²⁺ đi vào qua kênh Ca²⁺ type L kết hợp giảm tính thấm K⁺ màng cơ tim xuống còn 1/5 so với cơ xương.",
+              "Đóng kênh Ca²⁺ type L và mở rộng kênh K⁺.",
+              "Hoạt động của kênh If đưa Na⁺ vào tế bào."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "Trong pha 2, dòng Ca²⁺ đi vào qua kênh type L cân bằng với dòng K⁺ đi ra bị hạn chế (tính thấm K⁺ giảm còn 1/5) giúp duy trì điện thế quanh 0 mV, kéo dài thời gian co cơ và ERP.",
+              traps: "A sai ngược về tính thấm K⁺. C là cơ chế pha 3. D là cơ chế pha 4 nút xoang.",
+              keyPoint: "Pha bình nguyên = Ca²⁺ vào qua kênh type L + giảm tính thấm K⁺ xuống còn 1/5."
+            }
+          },
+          {
+            id: "b6-q3", type: "theory", topic: "Điện tâm đồ",
+            stem: "Trên ECG chuẩn, sóng P, QRS, T đều ÂM ở DI và DƯƠNG ở aVR, nhưng sóng R vẫn TĂNG DẦN biên độ bình thường từ V1 đến V6. Kết luận chính xác nhất là:",
+            options: [
+              "Đảo ngược phủ tạng (Dextrocardia).",
+              "Mắc nhầm điện cực tay phải và tay trái (RA–LA reversal).",
+              "Nhồi máu cơ tim thành bên cao.",
+              "Block nhánh trái hoàn toàn."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "Cả Dextrocardia và nhầm điện cực RA–LA đều làm đảo ngược sóng ở DI và aVR. Tuy nhiên, nếu sóng R vẫn tăng dần bình thường từ V1→V6 chứng tỏ tim vẫn nằm bên trái → chắc chắn là mắc nhầm điện cực RA–LA.",
+              traps: "A là bẫy kinh điển nếu chỉ nhìn chuyển đạo chi mà quên kiểm tra chuyển đạo trước ngực V1–V6.",
+              keyPoint: "P-QRS-T âm DI + dương aVR: R tăng dần V1→V6 = Nhầm điện cực RA–LA; R giảm dần = Dextrocardia."
+            }
+          },
+          {
+            id: "b6-q4", type: "clinical", topic: "Ca lâm sàng BSNT",
+            stem: "[BSNT] Nam 65 tuổi bệnh thận mạn bỏ lọc máu, K⁺ = 7,6 mmol/L. ECG: mất sóng P, QRS dãn rộng 165 ms, sóng T cao nhọn. Cơ chế làm QRS dãn rộng và thuốc cấp cứu ƯU TIÊN SỐ 1 trong 1–2 phút đầu là:",
+            options: [
+              "Tăng K⁺ làm điện thế nghỉ âm hơn; ưu tiên truyền Insulin + Glucose.",
+              "Tăng K⁺ ngoại bào làm khử cực màng nghỉ một phần → bất hoạt kênh Na⁺ nhanh → chậm pha 0; ưu tiên tiêm tĩnh mạch Calcium gluconate 10% để nâng điện thế ngưỡng, ổn định màng tức thì.",
+              "Tăng K⁺ ức chế kênh Ca²⁺ type L; ưu tiên tiêm Furosemide.",
+              "Tăng K⁺ làm mở kênh Na⁺ nhanh liên tục; ưu tiên uống nhựa trao đổi ion."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "Tăng [K⁺] ngoại bào làm điện thế nghỉ bớt âm → bất hoạt cổng h kênh Na⁺ nhanh → chậm dẫn truyền (QRS rộng). Calcium gluconate IV tác dụng trong 1–3 phút bằng cách nâng điện thế ngưỡng, bảo vệ cơ tim khỏi rung thất/vô tâm thu.",
+              traps: "Insulin+Glucose, Furosemide hay nhựa trao đổi ion đều mất 15 phút–vài giờ, không thể dùng trước Calci IV khi QRS đã dãn rộng!",
+              keyPoint: "Tăng K⁺ máu nặng có QRS rộng: Ưu tiên số 1 là Calcium gluconate IV để ổn định màng cơ tim."
+            }
+          },
+          {
+            id: "b6-q5", type: "clinical", topic: "Ca lâm sàng BSNT",
+            stem: "[BSNT] Nam 26 tuổi tiền sử PR = 0,09s và sóng delta (WPW), vào cấp cứu vì hồi hộp, HA 100/65 mmHg. ECG: nhịp nhanh ~220 l/p, HOÀN TOÀN KHÔNG ĐỀU, QRS dãn rộng biến dạng thay đổi hình dạng (Rung nhĩ tiền kích thích). Nhóm thuốc nào CHỐNG CHỈ ĐỊNH TUYỆT ĐỐI?",
+            options: [
+              "Procainamide tĩnh mạch.",
+              "Sốc điện chuyển nhịp đồng bộ.",
+              "Adenosine, Verapamil, Diltiazem, Digoxin và Chẹn beta (thuốc chẹn nút AV).",
+              "Ibutilide tĩnh mạch."
+            ],
+            answer: 2,
+            explanation: {
+              correct: "Chẹn nút AV ở bệnh nhân rung nhĩ trên nền WPW sẽ dồn toàn bộ xung tần số 300–600 l/p từ nhĩ đi qua đường phụ (bó Kent) xuống thất không qua kiểm soát → gây RUNG THẤT tử vong lập tức.",
+              traps: "Thấy nhịp nhanh vội tiêm Adenosine/Verapamil là bẫy cấp cứu chết người kinh điển nhất.",
+              keyPoint: "Rung nhĩ tiền kích thích (WPW): CHỐNG CHỈ ĐỊNH TUYỆT ĐỐI các thuốc chẹn nút AV (ABCD)."
+            }
+          }
+        ]
+      },
+      {
+        id: "bai7-bom-mau",
+        subject: "Sinh lý Hệ tuần hoàn",
+        title: "Bài 7: Chức năng bơm máu của tim",
+        subtitle: "Mẫu khởi động (5 câu) — Có thể thay thế bằng gói JSON 100 câu",
+        isStarter: true,
+        summarySections: [
+          {
+            id: "b7-s1",
+            title: "Chu chuyển tim 7 pha, Tiền tải / Hậu tải & Công thức Fick",
+            tag: "Trọng tâm",
+            contentHtml: `
+              <ul class="list-disc pl-5 space-y-1.5">
+                <li><strong>Chu chuyển tim (0,8s):</strong> Tâm thất thu <strong>0,3s</strong> (Co đồng thể tích 0,05s + Bơm máu 0,25s) và Tâm thất trương <strong>0,5s</strong> (gồm Trương tâm toàn bộ 0,4s + Tâm nhĩ thu 0,1s).</li>
+                <li><strong>Tiền tải:</strong> Chỉ số chính là <strong>Thể tích cuối tâm trương (EDV ~120–140 mL)</strong>. <strong>Hậu tải:</strong> Chỉ số chính là <strong>Áp suất ĐMC lúc van ĐMC mở</strong>.</li>
+                <li><strong>Công thức Fick:</strong> <code>CO (L/ph) = V<sub>O2</sub> (mL/ph) / (C<sub>aO2</sub> − C<sub>vO2</sub>) (mL/L)</code>. Mẫu C<sub>vO2</sub> phải lấy tại <strong>động mạch phổi</strong> (máu tĩnh mạch trộn).</li>
+              </ul>
+            `,
+            pitfalls: [
+              "Quên đổi đơn vị trong bài toán Fick: 1 mL/dL (vol%) = 10 mL/L.",
+              "Nhầm lẫn: Tăng K⁺ nặng gây ngừng tim kỳ TÂM TRƯƠNG; Tăng Ca²⁺ nặng gây ngừng tim kỳ TÂM THU."
+            ],
+            discrepancies: [
+              { topic: "Tĩnh mạch cảnh đồ (JVP)", textbook: "Trang 74 ghi phản ánh áp suất nhĩ trái", international: "Phản ánh áp suất NHĨ PHẢI (CVP). Nhĩ trái đo gián tiếp qua PCWP" },
+              { topic: "P tâm thu thất trái", textbook: "Trang 73 in lỗi 100–200 mmHg", international: "Chuẩn sinh lý: 100–130 mmHg (ngang ĐMC)" }
+            ]
+          },
+          {
+            id: "b7-s2",
+            title: "Tiếng tim (T1–T4) & Cơ chế phân tử Co–Giãn cơ tim",
+            tag: "Lâm sàng",
+            contentHtml: `
+              <ul class="list-disc pl-5 space-y-1.5">
+                <li><strong>T1 (đầu tâm thu):</strong> Đóng van nhĩ thất. <strong>T2 (cuối tâm thu):</strong> Đóng van bán nguyệt (A2 trước P2; hít vào → ↑ máu về tim phải → P2 đóng muộn → tách đôi sinh lý).</li>
+                <li><strong>Catecholamine (β1 → cAMP → PKA):</strong> Phosphoryl hóa <em>kênh Ca²⁺ type L</em> (tăng co bóp) + <em>Phospholamban & Troponin I</em> (giúp giãn cơ nhanh - lusitropy dương).</li>
+                <li><strong>Digoxin:</strong> Ức chế bơm Na⁺/K⁺-ATPase → ↑ [Na⁺]i → giảm đẩy Ca²⁺ qua NCX → ↑ [Ca²⁺]i → tăng co bóp.</li>
+              </ul>
+            `,
+            pitfalls: [
+              "Nhầm EF là chỉ số tính co bóp độc lập tải (thực tế EF phụ thuộc mạnh tiền/hậu tải; ESPVR mới là chuẩn vàng)."
+            ],
+            discrepancies: [
+              { topic: "Nghe tiếng T3 ở người khỏe mạnh", textbook: "Chỉ thấy trên tâm thanh đồ, không nghe được", international: "T3 có thể nghe SINH LÝ ở trẻ em, người < 35 tuổi, thai phụ; chỉ bệnh lý ở người > 40 tuổi" }
+            ]
+          }
+        ],
+        questions: [
+          {
+            id: "b7-q1", type: "theory", topic: "Chu chuyển tim",
+            stem: "Đóng van nhĩ – thất (tạo tiếng tim T1) được khởi phát trực tiếp bởi cơ chế nào sau đây?",
+            options: [
+              "Sự co của tâm nhĩ đẩy đóng lá van.",
+              "Sự co của cơ cột kéo đóng lá van.",
+              "Áp suất máu trong tâm thất tăng cao hơn áp suất trong tâm nhĩ.",
+              "Sự giãn của tâm thất."
+            ],
+            answer: 2,
+            explanation: {
+              correct: "Van tim đóng mở hoàn toàn thụ động theo chênh lệch áp suất: khi tâm thất bắt đầu co, P thất > P nhĩ đẩy dòng máu dội ngược đóng sập lá van nhĩ thất.",
+              traps: "B là bẫy kinh điển: cơ cột và dây chằng chỉ GIỮ van không bị lộn ngược vào nhĩ, không kéo đóng van.",
+              keyPoint: "Van nhĩ thất đóng thụ động khi P thất vượt P nhĩ."
+            }
+          },
+          {
+            id: "b7-q2", type: "theory", topic: "Tiền tải & Hậu tải",
+            stem: "Chỉ số chính phản ánh TIỀN TẢI và HẬU TẢI của tâm thất trái trong trái tim nguyên vẹn lần lượt là:",
+            options: [
+              "Tiền tải: Tổng kháng lực ngoại biên; Hậu tải: Thể tích cuối tâm trương.",
+              "Tiền tải: Thể tích thất trái cuối tâm trương (EDV); Hậu tải: Áp suất động mạch chủ trong lúc van ĐMC mở.",
+              "Tiền tải: Nhịp tim; Hậu tải: Áp suất tĩnh mạch trung tâm.",
+              "Tiền tải: Thể tích cuối tâm thu; Hậu tải: Áp suất nhĩ phải."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "Tiền tải là độ căng sợi cơ cuối tâm trương (đại diện bởi EDV); Hậu tải là áp lực thất phải thắng để tống máu (đại diện bởi áp suất ĐMC lúc van ĐMC mở).",
+              traps: "A đảo ngược hoàn toàn hai khái niệm.",
+              keyPoint: "Tiền tải = EDV thất trái; Hậu tải = Áp suất ĐMC lúc van ĐMC mở."
+            }
+          },
+          {
+            id: "b7-q3", type: "theory", topic: "Phương pháp Fick",
+            stem: "Bệnh nhân có lượng O₂ tiêu thụ V_O2 = 250 mL/phút, nồng độ O₂ máu động mạch C_aO2 = 20 mL/dL và máu động mạch phổi C_vO2 = 15 mL/dL. Cung lượng tim (CO) bằng bao nhiêu?",
+            options: ["50 L/phút", "5,0 L/phút", "0,5 L/phút", "12,5 L/phút"],
+            answer: 1,
+            explanation: {
+              correct: "Đổi đơn vị: 20 mL/dL = 200 mL/L; 15 mL/dL = 150 mL/L. Áp dụng Fick: CO = 250 / (200 − 150) = 250 / 50 = 5,0 L/phút.",
+              traps: "A (50 L/phút) là bẫy quên đổi mL/dL sang mL/L (nhân 10) rất hay gặp.",
+              keyPoint: "Công thức Fick: luôn kiểm tra đơn vị mL/L (1 mL/dL = 10 mL/L)."
+            }
+          },
+          {
+            id: "b7-q4", type: "clinical", topic: "Ca lâm sàng BSNT",
+            stem: "[BSNT] Nam 58 tuổi đau ngực giờ thứ 2, ECG ST chênh lên 3 mm ở DII, DIII, aVF và V4R. HA 82/54 mmHg, mạch 68 l/p, tĩnh mạch cổ nổi, phổi hoàn toàn trong. Thuốc nào CHỐNG CHỈ ĐỊNH TUYỆT ĐỐI và xử trí ưu tiên là gì?",
+            options: [
+              "Ưu tiên ngậm Nitroglycerin và tiêm Furosemide 40 mg TM.",
+              "CHỐNG CHỈ ĐỊNH TUYỆT ĐỐI Nitroglycerin và lợi tiểu (bệnh nhân bị Nhồi máu thất phải phụ thuộc hoàn toàn tiền tải); ưu tiên truyền dịch tinh thể đẳng trương duy trì tiền tải.",
+              "Ưu tiên tiêm Verapamil tĩnh mạch.",
+              "Ưu tiên sốc điện ngay lập tức."
+            ],
+            answer: 1,
+            explanation: {
+              correct: "ST chênh V4R + tụt HA + TM cổ nổi + phổi trong là Nhồi máu thất phải. Thất phải mất co bóp nên phụ thuộc hoàn toàn vào tiền tải để đẩy máu lên phổi; Nitroglycerin giãn tĩnh mạch hoặc lợi tiểu sẽ làm sụp đổ tiền tải gây sốc tim tử vong.",
+              traps: "A là bẫy áp dụng máy móc phác đồ MONA cho mọi ca NMCT mà quên loại trừ nhồi máu thất phải.",
+              keyPoint: "Nhồi máu thất phải: CHỐNG CHỈ ĐỊNH Nitroglycerin/lợi tiểu; ưu tiên truyền dịch giữ tiền tải."
+            }
+          },
+          {
+            id: "b7-q5", type: "clinical", topic: "Ca lâm sàng BSNT",
+            stem: "[BSNT] Nam 65 tuổi NMCT ngày thứ 3 đột ngột phù phổi cấp, HA 85/55 mmHg, thổi toàn tâm thu mới ở mỏm. Siêu âm: đứt cơ nhú gây hở van 2 lá cấp nặng, EF thất trái = 62%. Tại sao EF vẫn 62% dù bệnh nhân đang sốc tim và thuốc nào CẦN TRÁNH?",
+            options: [
+              "Do nhĩ trái áp suất thấp tạo 'van xả' làm giảm hậu tải giả tạo giúp thất trái tống máu ngược dễ dàng (EF giả bình thường dù SV thực ra ĐMC rất thấp); TRÁNH thuốc co mạch thuần túy (Phenylephrine) vì tăng hậu tải ĐMC làm máu trào ngược nặng hơn.",
+              "Vì cơ tim hoàn toàn khỏe mạnh, ưu tiên tiêm Phenylephrine liều cao nâng HA.",
+              "Ưu tiên truyền nhanh 2 lít nước muối.",
+              "Chỉ cần theo dõi vì EF > 60%."
+            ],
+            answer: 0,
+            explanation: {
+              correct: "Trong hở 2 lá cấp, máu trào ngược mạnh về nhĩ trái áp suất thấp làm ESV giảm → EF trông vẫn cao (62%) nhưng cung lượng thực ra ĐMC rất thấp. Co mạch thuần túy làm tăng hậu tải ĐMC càng đẩy máu trào ngược về nhĩ trái.",
+              traps: "Nhìn EF 62% tưởng chức năng tim tốt hoặc dùng Phenylephrine nâng HA là 2 bẫy kinh điển.",
+              keyPoint: "Hở 2 lá cấp: EF giả bình thường do hậu tải thấp vào nhĩ trái; tránh co mạch thuần túy, ưu tiên giảm hậu tải/IABP + phẫu thuật."
+            }
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. QUẢN LÝ TRẠNG THÁI (STATE & LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'medprep_hub_state_v1';
+    let appState = {
+      chapters: [],          // Mảng các chương đang có
+      progress: {},          // { [qUid]: { selected: number, isCorrect: boolean } }
+      flags: {},             // { [qUid]: true }
+      notes: {},             // { [qUid]: "text" }
+      readSections: {},      // { [chId + '::' + secId]: true }
+      dark: false,
+      viewMode: 'single',    // 'single' | 'scroll'
+      timerSec: 0,
+      timerMode: 'up'
+    };
+
+    // Phiên học hiện tại
+    let session = {
+      sourceMode: 'chapters', // 'chapters' | 'wrong' | 'flagged'
+      selectedChapters: [],
+      items: [],              // [{ chId, chTitle, q, optMap: [origIdx,...], displayAnswer: number }]
+      currentIndex: 0,
+      gridFilter: 'all'
+    };
+
+    let timerInterval = null;
+    let timerRunning = false;
+    let pendingConfirmAction = null;
+
+    function getQUid(chId, qId) { return `${chId}::${qId}`; }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Không thể lưu vào bộ nhớ trình duyệt (có thể đã đầy).', 'error');
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = { ...appState, ...parsed };
+        }
+      } catch (e) {}
+
+      if (!Array.isArray(appState.chapters) || appState.chapters.length === 0) {
+        appState.chapters = JSON.parse(JSON.stringify(STARTER_CHAPTERS));
+      }
+      if (appState.dark) document.documentElement.classList.add('dark');
+      document.getElementById('timer-mode').value = appState.timerMode || 'up';
+    }
+
+    // =========================================================================
+    // 3. TỰ ĐỘNG NẠP TỪ GITHUB PAGES (./data/manifest.json)
+    // =========================================================================
+    async function tryFetchGithubData() {
+      const badge = document.getElementById('sync-badge');
+      try {
+        const res = await fetch('./data/manifest.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('No manifest');
+        const files = await res.json();
+        if (!Array.isArray(files) || files.length === 0) throw new Error('Empty manifest');
+
+        let loadedCount = 0;
+        for (const fname of files) {
+          try {
+            const cRes = await fetch('./data/' + fname, { cache: 'no-store' });
+            if (!cRes.ok) continue;
+            const ch = await cRes.json();
+            if (validateChapterObject(ch).valid) {
+              upsertChapter(ch, false);
+              loadedCount++;
+            }
+          } catch (err) {}
+        }
+
+        if (loadedCount > 0) {
+          saveState();
+          badge.textContent = `☁ GitHub: ${loadedCount} chương`;
+          badge.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300';
+          showToast(`Đã tự động đồng bộ ${loadedCount} chương từ kho dữ liệu!`, 'success');
+          refreshAllViews();
+        } else {
+          setOfflineBadge();
+        }
+      } catch (e) {
+        setOfflineBadge();
+      }
+    }
+
+    function setOfflineBadge() {
+      const badge = document.getElementById('sync-badge');
+      badge.textContent = '💾 Chế độ Cục bộ / Offline';
+      badge.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+    }
+
+    // =========================================================================
+    // 4. VALIDATION & QUẢN LÝ CHƯƠNG JSON
+    // =========================================================================
+    function validateChapterObject(obj) {
+      if (!obj || typeof obj !== 'object') return { valid: false, msg: 'Dữ liệu không phải đối tượng JSON hợp lệ.' };
+      if (!obj.id || !obj.title) return { valid: false, msg: 'Thiếu trường bắt buộc "id" hoặc "title".' };
+      if (!Array.isArray(obj.questions)) return { valid: false, msg: 'Thiếu mảng "questions".' };
+      for (let i = 0; i < obj.questions.length; i++) {
+        const q = obj.questions[i];
+        if (!q.id || !q.stem || !Array.isArray(q.options) || q.options.length < 2 || typeof q.answer !== 'number') {
+          return { valid: false, msg: `Câu hỏi thứ ${i + 1} bị thiếu id, stem, options hoặc answer.` };
+        }
+      }
+      return { valid: true };
+    }
+
+    function upsertChapter(ch, doSave = true) {
+      const idx = appState.chapters.findIndex(c => c.id === ch.id);
+      if (idx >= 0) appState.chapters[idx] = ch;
+      else appState.chapters.push(ch);
+      if (doSave) saveState();
+    }
+
+    function handleJsonFileUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      let success = 0;
+      let errors = [];
+
+      Promise.all(files.map(file => file.text().then(text => {
+        try {
+          const parsed = JSON.parse(text);
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          list.forEach(ch => {
+            const v = validateChapterObject(ch);
+            if (v.valid) { upsertChapter(ch, false); success++; }
+            else errors.push(`${file.name}: ${v.msg}`);
+          });
+        } catch (err) {
+          errors.push(`${file.name}: Lỗi cú pháp JSON.`);
+        }
+      }))).then(() => {
+        if (success > 0) {
+          saveState();
+          refreshAllViews();
+          showToast(`Đã nạp thành công ${success} chương!`, 'success');
+        }
+        if (errors.length > 0) {
+          showToast(`Có lỗi khi nạp: ${errors[0]}`, 'error');
+        }
+        e.target.value = '';
+      });
+    }
+
+    function handlePasteJson() {
+      const ta = document.getElementById('paste-json-input');
+      const errBox = document.getElementById('paste-json-error');
+      errBox.classList.add('hidden');
+      const text = ta.value.trim();
+      if (!text) {
+        errBox.textContent = 'Vui lòng dán mã JSON vào ô trước khi nạp.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        let count = 0;
+        for (const ch of list) {
+          const v = validateChapterObject(ch);
+          if (!v.valid) {
+            errBox.textContent = `Lỗi cấu trúc dữ liệu: ${v.msg}`;
+            errBox.classList.remove('hidden');
+            return;
+          }
+          upsertChapter(ch, false);
+          count++;
+        }
+        saveState();
+        ta.value = '';
+        refreshAllViews();
+        showToast(`Đã nạp thành công ${count} chương từ mã JSON!`, 'success');
+      } catch (e) {
+        errBox.textContent = `Lỗi cú pháp JSON: ${e.message}`;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function exportChapterJson(chId) {
+      const ch = appState.chapters.find(c => c.id === chId);
+      if (!ch) return;
+      downloadJsonFile(ch, `${ch.id}.json`);
+      showToast(`Đã xuất tệp ${ch.id}.json`, 'success');
+    }
+
+    function exportFullBackup() {
+      const payload = {
+        backupVersion: 1,
+        exportedAt: new Date().toISOString(),
+        data: appState
+      };
+      downloadJsonFile(payload, `medprep_backup_${new Date().toISOString().slice(0,10)}.json`);
+      showToast('Đã tải xuống tệp sao lưu toàn bộ!', 'success');
+    }
+
+    function importFullBackup(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      file.text().then(text => {
+        try {
+          const parsed = JSON.parse(text);
+          const data = parsed.data || parsed;
+          if (!Array.isArray(data.chapters)) throw new Error('Tệp sao lưu không hợp lệ.');
+          appState = { ...appState, ...data };
+          saveState();
+          refreshAllViews();
+          showToast('Khôi phục dữ liệu & tiến độ thành công!', 'success');
+        } catch (err) {
+          showToast('Tệp sao lưu không đúng định dạng.', 'error');
+        }
+        e.target.value = '';
+      });
+    }
+
+    function downloadJsonFile(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 5. CHUYỂN TAB & RENDER TAB 1 (PREVIEW)
+    // =========================================================================
+    function switchTab(tab) {
+      ['preview', 'quiz', 'hub'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('nav-' + t);
+        if (t === tab) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-white dark:bg-slate-700 text-medteal-700 dark:text-teal-300 shadow-sm';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap text-slate-600 dark:text-slate-300 hover:text-navy-900';
+        }
+      });
+      if (tab === 'preview') renderPreview();
+      if (tab === 'quiz') {
+        renderBuilderChapters();
+        if (session.items.length === 0) buildAndStartSession(false);
+      }
+      if (tab === 'hub') renderDashboard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function populatePreviewSelect() {
+      const sel = document.getElementById('preview-chapter-select');
+      const prev = sel.value;
+      sel.innerHTML = appState.chapters.map(ch => `<option value="${ch.id}" class="dark:bg-slate-800">${ch.title} (${ch.questions.length} câu)</option>`).join('');
+      if (prev && appState.chapters.some(c => c.id === prev)) sel.value = prev;
+    }
+
+    function renderPreview() {
+      populatePreviewSelect();
+      const chId = document.getElementById('preview-chapter-select').value;
+      const ch = appState.chapters.find(c => c.id === chId);
+      const container = document.getElementById('preview-sections-container');
+
+      if (!ch) {
+        container.innerHTML = `<div class="bg-white dark:bg-navy-900 rounded-2xl p-8 text-center text-slate-500">Chưa có chương nào. Hãy nạp JSON ở Tab 3.</div>`;
+        return;
+      }
+
+      document.getElementById('preview-subtitle').textContent = ch.subtitle || ch.subject || '';
+      const sections = ch.summarySections || [];
+      let doneCount = 0;
+      sections.forEach(s => { if (appState.readSections[`${ch.id}::${s.id}`]) doneCount++; });
+      const pct = sections.length ? Math.round((doneCount / sections.length) * 100) : 0;
+      document.getElementById('preview-progress-label').textContent = `${doneCount}/${sections.length} mục (${pct}%)`;
+      document.getElementById('preview-progress-bar').style.width = `${pct}%`;
+
+      if (sections.length === 0) {
+        container.innerHTML = `<div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center text-sm text-slate-500">Chương này chưa có mục tóm tắt lý thuyết. Bạn có thể chuyển thẳng sang làm trắc nghiệm.</div>`;
+        return;
+      }
+
+      container.innerHTML = sections.map((sec, idx) => {
+        const key = `${ch.id}::${sec.id}`;
+        const isDone = !!appState.readSections[key];
+        const pitfallsHTML = (sec.pitfalls && sec.pitfalls.length) ? `
+          <div class="bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-xl p-3.5 space-y-1.5">
+            <h4 class="text-xs font-extrabold uppercase text-rose-800 dark:text-rose-400">⚠️ Bẫy lý thuyết thường gặp</h4>
+            <ul class="list-disc pl-4 text-xs sm:text-sm text-rose-950 dark:text-rose-200 space-y-1">
+              ${sec.pitfalls.map(p => `<li>${p}</li>`).join('')}
+            </ul>
+          </div>
+        ` : '';
+
+        const discHTML = (sec.discrepancies && sec.discrepancies.length) ? `
+          <div class="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl p-3.5 space-y-2 overflow-x-auto">
+            <h4 class="text-xs font-extrabold uppercase text-amber-900 dark:text-amber-400">⚖️ Góc Phản biện Y văn (Giáo trình vs Quốc tế)</h4>
+            <table class="w-full text-xs border-collapse">
+              <thead><tr class="bg-amber-100/70 dark:bg-amber-900/40"><th class="p-2 text-left">Vấn đề</th><th class="p-2 text-left">Giáo trình</th><th class="p-2 text-left">Y văn Quốc tế</th></tr></thead>
+              <tbody class="divide-y divide-amber-200/60 dark:divide-amber-900/50">
+                ${sec.discrepancies.map(d => `<tr><td class="p-2 font-semibold">${d.topic}</td><td class="p-2">${d.textbook}</td><td class="p-2 font-medium text-medteal-800 dark:text-teal-300">${d.international}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '';
+
+        return `
+          <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div onclick="document.getElementById('sec-body-${idx}').classList.toggle('hidden')" class="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/50 hover:bg-slate-100/70 dark:hover:bg-slate-800 flex items-center justify-between gap-3 cursor-pointer">
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-lg bg-medteal-700 text-white text-xs font-bold flex items-center justify-center shrink-0">0${idx + 1}</span>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-navy-900 dark:text-white text-sm sm:text-base">${sec.title}</h3>
+                    ${sec.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-100 dark:bg-teal-900/50 text-medteal-800 dark:text-teal-300">${sec.tag}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <button type="button" onclick="event.stopPropagation(); toggleReadSection('${ch.id}','${sec.id}')" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-emerald-50'}">
+                ${isDone ? '✓ Đã nắm vững' : 'Đánh dấu đã đọc'}
+              </button>
+            </div>
+            <div id="sec-body-${idx}" class="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 space-y-4 text-xs sm:text-sm leading-relaxed">
+              <div>${sec.contentHtml || ''}</div>
+              ${pitfallsHTML}
+              ${discHTML}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleReadSection(chId, secId) {
+      const key = `${chId}::${secId}`;
+      appState.readSections[key] = !appState.readSections[key];
+      saveState();
+      renderPreview();
+    }
+
+    function startQuizForPreviewChapter() {
+      const chId = document.getElementById('preview-chapter-select').value;
+      session.sourceMode = 'chapters';
+      session.selectedChapters = [chId];
+      switchTab('quiz');
+      buildAndStartSession(true);
+    }
+
+    // =========================================================================
+    // 6. TAB 2: SESSION BUILDER & QUIZ ENGINE
+    // =========================================================================
+    function setSourcePreset(mode) {
+      session.sourceMode = mode;
+      renderBuilderChapters();
+    }
+
+    function renderBuilderChapters() {
+      const btns = ['chapters', 'wrong', 'flagged'];
+      btns.forEach(m => {
+        const b = document.getElementById('src-btn-' + m);
+        if (session.sourceMode === m) {
+          b.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold border bg-medteal-700 text-white border-medteal-700 transition';
+        } else {
+          b.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition';
+        }
+      });
+
+      const listEl = document.getElementById('builder-chapters-list');
+      if (session.sourceMode !== 'chapters') {
+        listEl.innerHTML = `<p class="col-span-2 text-xs text-slate-500 p-1.5">Đang ở chế độ <strong>${session.sourceMode === 'wrong' ? 'Gom toàn bộ câu làm SAI' : 'Gom toàn bộ câu ĐÁNH DẤU'}</strong> xuyên suốt tất cả các chương trong kho.</p>`;
+        return;
+      }
+
+      if (session.selectedChapters.length === 0) {
+        session.selectedChapters = appState.chapters.map(c => c.id);
+      }
+
+      listEl.innerHTML = appState.chapters.map(ch => {
+        const checked = session.selectedChapters.includes(ch.id) ? 'checked' : '';
+        return `
+          <label class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-800 cursor-pointer text-xs">
+            <input type="checkbox" value="${ch.id}" ${checked} onchange="toggleChapterSelection('${ch.id}')" class="rounded text-medteal-700 focus:ring-medteal-600">
+            <span class="truncate font-medium">${ch.title}</span>
+            <span class="ml-auto text-[10px] text-slate-400 shrink-0">${ch.questions.length}c</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function toggleChapterSelection(chId) {
+      if (session.selectedChapters.includes(chId)) {
+        session.selectedChapters = session.selectedChapters.filter(id => id !== chId);
+      } else {
+        session.selectedChapters.push(chId);
+      }
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildAndStartSession(collapseBuilder = false) {
+      const typeFilter = document.getElementById('cfg-type').value;
+      const limitVal = document.getElementById('cfg-limit').value;
+      const shuffleQ = document.getElementById('cfg-shuffle-q').checked;
+      const shuffleOpt = document.getElementById('cfg-shuffle-opt').checked;
+
+      let pool = [];
+      appState.chapters.forEach(ch => {
+        if (session.sourceMode === 'chapters' && !session.selectedChapters.includes(ch.id)) return;
+        ch.questions.forEach(q => {
+          const uid = getQUid(ch.id, q.id);
+          if (typeFilter !== 'all' && q.type !== typeFilter) return;
+          if (session.sourceMode === 'wrong') {
+            const p = appState.progress[uid];
+            if (!p || p.isCorrect) return;
+          }
+          if (session.sourceMode === 'flagged' && !appState.flags[uid]) return;
+
+          let optMap = q.options.map((_, i) => i);
+          if (shuffleOpt) optMap = shuffleArray(optMap);
+          const displayAnswer = optMap.indexOf(q.answer);
+
+          pool.push({ chId: ch.id, chTitle: ch.title, uid, q, optMap, displayAnswer });
+        });
+      });
+
+      if (shuffleQ) pool = shuffleArray(pool);
+      if (limitVal !== 'all') pool = pool.slice(0, parseInt(limitVal, 10));
+
+      session.items = pool;
+      session.currentIndex = 0;
+      session.gridFilter = 'all';
+
+      const badge = document.getElementById('session-summary-badge');
+      badge.textContent = `Phiên hiện tại: ${pool.length} câu`;
+      badge.classList.remove('hidden');
+
+      if (collapseBuilder && pool.length > 0) {
+        document.getElementById('builder-body').classList.add('hidden');
+      }
+      renderQuizView();
+      renderGrids();
+    }
+
+    function setViewMode(mode) {
+      appState.viewMode = mode;
+      saveState();
+      const act = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-medteal-700 dark:text-teal-300 shadow-sm transition';
+      const idl = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition';
+      document.getElementById('mode-single').className = mode === 'single' ? act : idl;
+      document.getElementById('mode-scroll').className = mode === 'scroll' ? act : idl;
+      renderQuizView();
+    }
+
+    function createQuestionCardHTML(item, idxInSession) {
+      const { q, uid, chTitle, optMap, displayAnswer } = item;
+      const prog = appState.progress[uid];
+      const isAns = !!prog;
+      const isFlag = !!appState.flags[uid];
+      const noteText = appState.notes[uid] || '';
+      const letters = ['A', 'B', 'C', 'D'];
+
+      const typeBadge = q.type === 'clinical'
+        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300">Ca lâm sàng BSNT</span>`
+        : `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-100 dark:bg-teal-900/50 text-medteal-800 dark:text-teal-300">Lý thuyết</span>`;
+
+      const optsHTML = optMap.map((origIdx, dispIdx) => {
+        let cls = 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 hover:border-medteal-600 text-slate-800 dark:text-slate-100';
+        let bCls = 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+        let icon = '';
+
+        if (isAns) {
+          if (origIdx === q.answer) {
+            cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 font-medium';
+            bCls = 'bg-emerald-600 text-white';
+            icon = '<span class="ml-auto text-emerald-600 font-bold">✓</span>';
+          } else if (origIdx === prog.selected && !prog.isCorrect) {
+            cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-200';
+            bCls = 'bg-rose-600 text-white';
+            icon = '<span class="ml-auto text-rose-600 font-bold">✕</span>';
+          } else {
+            cls = 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400';
+          }
+        }
+
+        return `
+          <button type="button" ${isAns ? 'disabled' : ''} onclick="answerQuestion(${idxInSession}, ${origIdx})" class="w-full text-left p-3 rounded-xl border-2 transition flex items-start gap-3 ${cls} ${isAns ? 'cursor-default' : 'cursor-pointer'}">
+            <span class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${bCls}">${letters[dispIdx]}</span>
+            <span class="text-xs sm:text-sm leading-relaxed flex-1">${q.options[origIdx]}</span>
+            ${icon}
+          </button>
+        `;
+      }).join('');
+
+      const exp = q.explanation || {};
+      const takeawayHTML = isAns ? `
+        <div class="mt-4 rounded-xl border ${prog.isCorrect ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30' : 'border-rose-200 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/30'} p-3.5 sm:p-4 space-y-2.5 fade-in">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b ${prog.isCorrect ? 'border-emerald-200/70 dark:border-emerald-800' : 'border-rose-200/70 dark:border-rose-800'}">
+            <span class="text-xs sm:text-sm font-extrabold ${prog.isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">
+              ${prog.isCorrect ? '🎉 Chính xác! Đáp án ' + letters[displayAnswer] : '❌ Chưa chính xác — Đáp án đúng là ' + letters[displayAnswer]}
+            </span>
+            <button onclick="resetSingleQuestion(${idxInSession})" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline">Làm lại câu này</button>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 space-y-2 leading-relaxed">
+            <p><strong class="text-emerald-800 dark:text-emerald-400">🔬 Cơ chế vì sao đúng:</strong> ${exp.correct || '—'}</p>
+            <p><strong class="text-rose-800 dark:text-rose-400">⚠️ Phân tích bẫy đáp án sai:</strong> ${exp.traps || '—'}</p>
+            <div class="bg-teal-50 dark:bg-teal-950/60 border-l-4 border-medteal-600 p-2.5 rounded-r-lg text-medteal-900 dark:text-teal-200 font-semibold text-xs sm:text-sm">
+              💡 Key Learning Point: ${exp.keyPoint || '—'}
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <article id="session-card-${idxInSession}" class="bg-white dark:bg-navy-900 rounded-2xl border ${isFlag ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-lg bg-navy-900 dark:bg-slate-700 text-white text-xs font-extrabold">Câu ${idxInSession + 1}</span>
+              ${typeBadge}
+              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${chTitle}${q.topic ? ' • ' + q.topic : ''}</span>
+            </div>
+            <button onclick="toggleFlag(${idxInSession})" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${isFlag ? 'bg-amber-100 dark:bg-amber-900/50 border-amber-400 text-amber-800 dark:text-amber-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-amber-50'}">
+              ${isFlag ? '★ Đã đánh dấu' : '☆ Đánh dấu'}
+            </button>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-navy-900 dark:text-white leading-relaxed mb-3.5">${q.stem}</h3>
+          <div class="space-y-2">${optsHTML}</div>
+          ${takeawayHTML}
+          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <input type="text" value="${noteText.replace(/"/g, '&quot;')}" oninput="saveNote('${uid}', this.value)" placeholder="📝 Ghi chú cá nhân cho câu này (tự động lưu)..." class="w-full text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-medteal-600" />
+          </div>
+        </article>
+      `;
+    }
+
+    function renderQuizView() {
+      const container = document.getElementById('quiz-cards-container');
+      const navBar = document.getElementById('single-nav-bar');
+
+      if (session.items.length === 0) {
+        container.innerHTML = `<div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-slate-500 text-sm">Không có câu hỏi nào phù hợp với cấu hình phiên học hiện tại.</div>`;
+        navBar.classList.add('hidden');
+        return;
+      }
+
+      if (appState.viewMode === 'scroll') {
+        navBar.classList.add('hidden');
+        container.innerHTML = session.items.map((item, idx) => createQuestionCardHTML(item, idx)).join('');
+      } else {
+        navBar.classList.remove('hidden');
+        if (session.currentIndex >= session.items.length) session.currentIndex = 0;
+        const item = session.items[session.currentIndex];
+        container.innerHTML = createQuestionCardHTML(item, session.currentIndex);
+        document.getElementById('single-counter').textContent = `Câu ${session.currentIndex + 1} / ${session.items.length}`;
+        document.getElementById('btn-prev').disabled = session.currentIndex === 0;
+        document.getElementById('btn-next').disabled = session.currentIndex === session.items.length - 1;
+      }
+    }
+
+    function updateSingleCardDOM(idx) {
+      const el = document.getElementById('session-card-' + idx);
+      if (el && session.items[idx]) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = createQuestionCardHTML(session.items[idx], idx).trim();
+        el.replaceWith(tmp.firstChild);
+      }
+    }
+
+    function answerQuestion(idx, origOptIdx) {
+      const item = session.items[idx];
+      if (!item) return;
+      appState.progress[item.uid] = {
+        selected: origOptIdx,
+        isCorrect: origOptIdx === item.q.answer
+      };
+      saveState();
+      updateSingleCardDOM(idx);
+      renderGrids();
+    }
+
+    function resetSingleQuestion(idx) {
+      const item = session.items[idx];
+      if (!item) return;
+      delete appState.progress[item.uid];
+      saveState();
+      updateSingleCardDOM(idx);
+      renderGrids();
+    }
+
+    function toggleFlag(idx) {
+      const item = session.items[idx];
+      if (!item) return;
+      if (appState.flags[item.uid]) delete appState.flags[item.uid];
+      else appState.flags[item.uid] = true;
+      saveState();
+      updateSingleCardDOM(idx);
+      renderGrids();
+    }
+
+    function saveNote(uid, val) {
+      if (val.trim()) appState.notes[uid] = val;
+      else delete appState.notes[uid];
+      saveState();
+    }
+
+    function moveSingle(dir) {
+      const next = session.currentIndex + dir;
+      if (next >= 0 && next < session.items.length) {
+        session.currentIndex = next;
+        renderQuizView();
+        renderGrids();
+        window.scrollTo({ top: 100, behavior: 'smooth' });
+      }
+    }
+
+    // Phím tắt chế độ Từng câu
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('tab-quiz').classList.contains('hidden')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (appState.viewMode !== 'single' || session.items.length === 0) return;
+
+      if (e.key === 'ArrowRight') moveSingle(1);
+      else if (e.key === 'ArrowLeft') moveSingle(-1);
+      else if (e.key.toLowerCase() === 'f') toggleFlag(session.currentIndex);
+      else if (['1', '2', '3', '4'].includes(e.key)) {
+        const item = session.items[session.currentIndex];
+        if (!appState.progress[item.uid]) {
+          const dispIdx = parseInt(e.key, 10) - 1;
+          if (dispIdx < item.optMap.length) answerQuestion(session.currentIndex, item.optMap[dispIdx]);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. LƯỚI THEO DÕI CÂU HỎI (GRID)
+    // =========================================================================
+    function setGridFilter(gf) {
+      session.gridFilter = gf;
+      document.querySelectorAll('.gf-btn').forEach(b => {
+        if (b.dataset.gf === gf) b.className = 'gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-medteal-700 text-white';
+        else b.className = 'gf-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      });
+      renderGrids();
+    }
+
+    function renderGrids() {
+      document.getElementById('grid-count-label').textContent = `${session.items.length} câu`;
+      const html = session.items.map((item, idx) => {
+        const p = appState.progress[item.uid];
+        const flag = !!appState.flags[item.uid];
+        if (session.gridFilter === 'unanswered' && p) return '';
+        if (session.gridFilter === 'wrong' && (!p || p.isCorrect)) return '';
+        if (session.gridFilter === 'flagged' && !flag) return '';
+
+        let cls = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        if (p) cls = p.isCorrect ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-rose-500 text-white border-rose-600';
+        const curRing = (appState.viewMode === 'single' && idx === session.currentIndex) ? 'ring-2 ring-navy-900 dark:ring-white' : '';
+        const flagDot = flag ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500"></span>` : '';
+        return `<button onclick="jumpToSessionIndex(${idx})" class="relative h-8 rounded-lg text-xs font-bold border transition ${cls} ${curRing}">${idx + 1}${flagDot}</button>`;
+      }).join('') || `<p class="col-span-7 text-xs text-slate-400 text-center py-3">Không có câu phù hợp.</p>`;
+
+      document.getElementById('grid-desktop').innerHTML = html;
+      document.getElementById('grid-mobile').innerHTML = html;
+    }
+
+    function jumpToSessionIndex(idx) {
+      toggleMobileDrawer(false);
+      if (appState.viewMode === 'single') {
+        session.currentIndex = idx;
+        renderQuizView();
+        renderGrids();
+        window.scrollTo({ top: 100, behavior: 'smooth' });
+      } else {
+        const el = document.getElementById('session-card-' + idx);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    // =========================================================================
+    // 8. TAB 3: DASHBOARD THỐNG KÊ
+    // =========================================================================
+    function renderDashboard() {
+      let total = 0, done = 0, right = 0, wrong = 0, flagged = 0;
+
+      const rows = appState.chapters.map(ch => {
+        let chTotal = ch.questions.length, chDone = 0;
+        let thDone = 0, thRight = 0, clDone = 0, clRight = 0;
+
+        ch.questions.forEach(q => {
+          const uid = getQUid(ch.id, q.id);
+          total++;
+          if (appState.flags[uid]) flagged++;
+          const p = appState.progress[uid];
+          if (p) {
+            done++; chDone++;
+            if (p.isCorrect) right++; else wrong++;
+            if (q.type === 'clinical') { clDone++; if (p.isCorrect) clRight++; }
+            else { thDone++; if (p.isCorrect) thRight++; }
+          }
+        });
+
+        const pct = chTotal ? Math.round((chDone / chTotal) * 100) : 0;
+        const thAcc = thDone ? `${Math.round((thRight / thDone) * 100)}% (${thRight}/${thDone})` : '—';
+        const clAcc = clDone ? `${Math.round((clRight / clDone) * 100)}% (${clRight}/${clDone})` : '—';
+
+        return `
+          <tr>
+            <td class="p-2.5">
+              <p class="font-bold text-navy-900 dark:text-white">${ch.title}</p>
+              <p class="text-[11px] text-slate-500">${ch.subject || ''} • ${chTotal} câu</p>
+            </td>
+            <td class="p-2.5 text-center w-36">
+              <span class="text-xs font-bold">${chDone}/${chTotal} (${pct}%)</span>
+              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-1 overflow-hidden">
+                <div class="h-full bg-medteal-600 rounded-full" style="width:${pct}%"></div>
+              </div>
+            </td>
+            <td class="p-2.5 text-center text-xs font-semibold text-medteal-700 dark:text-teal-400">${thAcc}</td>
+            <td class="p-2.5 text-center text-xs font-semibold text-indigo-700 dark:text-indigo-400">${clAcc}</td>
+            <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+              <button onclick="exportChapterJson('${ch.id}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[11px] font-semibold">Xuất JSON</button>
+              <button onclick="openConfirmModal('delete-chapter','${ch.id}')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 hover:bg-rose-100 text-[11px] font-semibold">Xóa</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('dash-total').textContent = total;
+      document.getElementById('dash-done').textContent = done;
+      document.getElementById('dash-acc').textContent = done ? Math.round((right / done) * 100) + '%' : '0%';
+      document.getElementById('dash-wrong').textContent = wrong;
+      document.getElementById('dash-flag').textContent = flagged;
+      document.getElementById('chapters-manage-tbody').innerHTML = rows || `<tr><td colspan="5" class="p-6 text-center text-slate-500">Chưa có chương nào.</td></tr>`;
+    }
+
+    // =========================================================================
+    // 9. TIỆN ÍCH: ĐỒNG HỒ, COPY TEMPLATE, MODAL, TOAST, DRAG-DROP
+    // =========================================================================
+    function formatTime(sec) {
+      const sAbs = Math.max(0, sec);
+      const h = String(Math.floor(sAbs / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sAbs % 3600) / 60)).padStart(2, '0');
+      const s = String(sAbs % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+      const disp = document.getElementById('timer-display');
+      const box = document.getElementById('timer-box');
+      disp.textContent = formatTime(appState.timerSec);
+      const isLow = appState.timerMode !== 'up' && appState.timerSec > 0 && appState.timerSec <= 300;
+      box.classList.toggle('border-rose-500', isLow);
+      disp.classList.toggle('text-rose-600', isLow);
+    }
+
+    function changeTimerMode() {
+      if (timerRunning) toggleTimer();
+      appState.timerMode = document.getElementById('timer-mode').value;
+      appState.timerSec = appState.timerMode === 'up' ? 0 : parseInt(appState.timerMode, 10) * 60;
+      updateTimerUI();
+      saveState();
+    }
+
+    function toggleTimer() {
+      const play = document.getElementById('icon-play');
+      const pause = document.getElementById('icon-pause');
+      if (timerRunning) {
+        clearInterval(timerInterval); timerRunning = false;
+        play.classList.remove('hidden'); pause.classList.add('hidden');
+      } else {
+        timerRunning = true;
+        play.classList.add('hidden'); pause.classList.remove('hidden');
+        timerInterval = setInterval(() => {
+          if (appState.timerMode === 'up') appState.timerSec++;
+          else if (appState.timerSec > 0) appState.timerSec--;
+          else { toggleTimer(); showToast('⏰ Đã hết thời gian làm bài!', 'error'); return; }
+          updateTimerUI();
+          if (appState.timerSec % 5 === 0) saveState();
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      if (timerRunning) toggleTimer();
+      appState.timerSec = appState.timerMode === 'up' ? 0 : parseInt(appState.timerMode, 10) * 60;
+      updateTimerUI(); saveState();
+    }
+
+    function toggleTheme() {
+      appState.dark = !appState.dark;
+      document.documentElement.classList.toggle('dark', appState.dark);
+      saveState();
+    }
+
+    function toggleMobileDrawer(show) {
+      document.getElementById('mobile-drawer').classList.toggle('hidden', !show);
+    }
+
+    function openConfirmModal(action, payload) {
+      pendingConfirmAction = { action, payload };
+      const title = document.getElementById('confirm-title');
+      const desc = document.getElementById('confirm-desc');
+      if (action === 'reset-progress') {
+        title.textContent = 'Reset toàn bộ tiến độ làm bài?';
+        desc.textContent = 'Tất cả đáp án đã chọn, câu đánh dấu và trạng thái đã đọc sẽ bị xóa. Các chương JSON vẫn được giữ nguyên.';
+      } else if (action === 'delete-chapter') {
+        title.textContent = 'Xóa chương này khỏi kho?';
+        desc.textContent = 'Chương này sẽ bị xóa khỏi danh sách cục bộ (bạn vẫn có thể nạp lại bằng file JSON bất kỳ lúc nào).';
+      }
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      pendingConfirmAction = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (!pendingConfirmAction) return;
+      if (pendingConfirmAction.action === 'reset-progress') {
+        appState.progress = {}; appState.flags = {}; appState.readSections = {};
+        saveState(); refreshAllViews();
+        showToast('Đã đặt lại toàn bộ tiến độ.', 'success');
+      } else if (pendingConfirmAction.action === 'delete-chapter') {
+        appState.chapters = appState.chapters.filter(c => c.id !== pendingConfirmAction.payload);
+        saveState(); refreshAllViews();
+        showToast('Đã xóa chương khỏi kho.', 'success');
+      }
+      closeConfirmModal();
+    });
+
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function copyTemplate(kind) {
+      const schemaText = JSON.stringify({
+        id: "bai8-sinh-ly-he-mach",
+        subject: "Sinh lý Hệ tuần hoàn",
+        title: "Bài 8: Sinh lý hệ mạch & Huyết áp",
+        subtitle: "100 câu (80 Lý thuyết + 20 Ca lâm sàng BSNT)",
+        summarySections: [
+          {
+            id: "s1", title: "Mục tiêu 1: ...", tag: "Trọng tâm",
+            contentHtml: "<p>Nội dung HTML hoặc bảng biểu...</p>",
+            pitfalls: ["Bẫy lý thuyết 1"],
+            discrepancies: [{ topic: "Chủ đề", textbook: "Giáo trình", international: "Y văn quốc tế" }]
+          }
+        ],
+        questions: [
+          {
+            id: "q1", type: "theory", topic: "Chủ đề 1",
+            stem: "Nội dung câu hỏi...",
+            options: ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
+            answer: 0,
+            explanation: {
+              correct: "Giải thích cơ chế vì sao đúng...",
+              traps: "Phân tích bẫy các đáp án sai...",
+              keyPoint: "1 câu Key Learning Point cốt lõi."
+            }
+          }
+        ]
+      }, null, 2);
+
+      const promptText = `Đóng vai Giảng viên Y khoa. Dựa vào tài liệu đính kèm và y văn chuẩn (Guyton, Berne & Levy, AHA/ESC), hãy xuất DUY NHẤT một khối mã JSON hợp lệ tương thích với MedPrep Hub (không giải thích ngoài JSON) cho chương này:\n- Gồm summarySections (tóm tắt trọng tâm, pitfalls, discrepancies).\n- Gồm 100 câu hỏi (80 câu type: "theory" có bẫy kinh điển + 20 câu type: "clinical" cấp độ BSNT).\n- Mỗi câu bắt buộc có đủ explanation: { correct, traps, keyPoint }.\nCấu trúc JSON mẫu:\n${schemaText}`;
+
+      copyTextSafe(kind === 'schema' ? schemaText : promptText);
+      showToast(kind === 'schema' ? 'Đã sao chép Cấu trúc JSON mẫu!' : 'Đã sao chép Prompt chuẩn cho AI!', 'success');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const color = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-navy-900';
+      el.className = `pointer-events-auto ${color} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg fade-in`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function refreshAllViews() {
+      renderPreview();
+      renderBuilderChapters();
+      buildAndStartSession(false);
+      renderDashboard();
+    }
+
+    // Drag & Drop hỗ trợ Dropzone
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-medteal-600'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('border-medteal-600'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('border-medteal-600');
+      if (e.dataTransfer.files.length) handleJsonFileUpload({ target: { files: e.dataTransfer.files, value: '' } });
+    });
+
+    // KHỞI TẠO ỨNG DỤNG
+    window.onload = function () {
+      loadLocalState();
+      updateTimerUI();
+      setViewMode(appState.viewMode || 'single');
+      switchTab('preview');
+      tryFetchGithubData();
+    };
+  </script>
+</body>
+</html>
